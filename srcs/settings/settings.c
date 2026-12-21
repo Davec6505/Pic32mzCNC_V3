@@ -492,113 +492,148 @@ float SETTINGS_GetValue(const CNC_Settings* settings, uint32_t parameter)
     }
 }
 
-/* Print all settings (GRBL $$ command) */
-void SETTINGS_PrintAll(const CNC_Settings* settings)
+static char settings_buffer[2048];
+static size_t settings_length;
+static size_t settings_sent;
+
+void SETTINGS_CancelPrint(void)
 {
-    if (!settings) return;
-    
-    // ✅ Buffer entire settings response for reliable transmission
-    // Non-blocking UART_Printf() drops messages when TX buffer full
-    static char settings_buffer[2048];  // Large enough for all 30 settings + formatting
-    int len = 0;
+    settings_length = 0;
+    settings_sent = 0;
+}
+
+/* Print all settings (GRBL $$ command), retrying when UART space is unavailable. */
+bool SETTINGS_PrintAll(const CNC_Settings* settings)
+{
+    if (!settings) return false;
+
+    if (settings_length == 0) {
+    size_t len = 0;
+#define APPEND_SETTING(...) do { \
+    int written = snprintf(&settings_buffer[len], sizeof(settings_buffer) - len, __VA_ARGS__); \
+    if (written < 0 || (size_t)written >= sizeof(settings_buffer) - len) \
+        goto settings_format_error; \
+    len += (size_t)written; \
+} while (0)
     
     // Format: $<param>=<value> (lowercase 'ok' per GRBL protocol)
     // $0-$6: step/limit/probe configuration
-    len += sprintf(&settings_buffer[len], "$0=%u\r\n",   (unsigned int)settings->step_pulse_time);
-    len += sprintf(&settings_buffer[len], "$1=%u\r\n",   (unsigned int)settings->step_idle_delay);
-    len += sprintf(&settings_buffer[len], "$2=%u\r\n",   settings->step_pulse_invert);
-    len += sprintf(&settings_buffer[len], "$3=%u\r\n",   settings->step_direction_invert);
-    len += sprintf(&settings_buffer[len], "$4=%u\r\n",   settings->step_enable_invert);
-    len += sprintf(&settings_buffer[len], "$5=%u\r\n",   settings->limit_pins_invert);
-    len += sprintf(&settings_buffer[len], "$6=%u\r\n",   settings->probe_invert);
+    APPEND_SETTING("$0=%u\r\n",   (unsigned int)settings->step_pulse_time);
+    APPEND_SETTING("$1=%u\r\n",   (unsigned int)settings->step_idle_delay);
+    APPEND_SETTING("$2=%u\r\n",   settings->step_pulse_invert);
+    APPEND_SETTING("$3=%u\r\n",   settings->step_direction_invert);
+    APPEND_SETTING("$4=%u\r\n",   settings->step_enable_invert);
+    APPEND_SETTING("$5=%u\r\n",   settings->limit_pins_invert);
+    APPEND_SETTING("$6=%u\r\n",   settings->probe_invert);
     // $10-$13: reporting / arc
-    len += sprintf(&settings_buffer[len], "$10=%u\r\n",  settings->status_report_mask);
-    len += sprintf(&settings_buffer[len], "$11=%.3f\r\n",settings->junction_deviation);
-    len += sprintf(&settings_buffer[len], "$12=%.3f\r\n",settings->mm_per_arc_segment);
-    len += sprintf(&settings_buffer[len], "$13=%u\r\n",  settings->report_inches);
+    APPEND_SETTING("$10=%u\r\n",  settings->status_report_mask);
+    APPEND_SETTING("$11=%.3f\r\n",settings->junction_deviation);
+    APPEND_SETTING("$12=%.3f\r\n",settings->mm_per_arc_segment);
+    APPEND_SETTING("$13=%u\r\n",  settings->report_inches);
     // $20-$27: limits and homing
-    len += sprintf(&settings_buffer[len], "$20=%u\r\n",  settings->soft_limits_enable);
-    len += sprintf(&settings_buffer[len], "$21=%u\r\n",  settings->hard_limits_enable);
+    APPEND_SETTING("$20=%u\r\n",  settings->soft_limits_enable);
+    APPEND_SETTING("$21=%u\r\n",  settings->hard_limits_enable);
     // UGS COMPATIBILITY: report $22 as boolean 0/1; internal bitmask preserved for $H
-    len += sprintf(&settings_buffer[len], "$22=%u\r\n",  settings->homing_enable ? 1 : 0);
-    len += sprintf(&settings_buffer[len], "$23=%u\r\n",  settings->homing_dir_mask);
-    len += sprintf(&settings_buffer[len], "$24=%.3f\r\n",settings->homing_feed_rate);
-    len += sprintf(&settings_buffer[len], "$25=%.3f\r\n",settings->homing_seek_rate);
-    len += sprintf(&settings_buffer[len], "$26=%u\r\n",  (unsigned int)settings->homing_debounce);
-    len += sprintf(&settings_buffer[len], "$27=%.3f\r\n",settings->homing_pull_off);
+    APPEND_SETTING("$22=%u\r\n",  settings->homing_enable ? 1 : 0);
+    APPEND_SETTING("$23=%u\r\n",  settings->homing_dir_mask);
+    APPEND_SETTING("$24=%.3f\r\n",settings->homing_feed_rate);
+    APPEND_SETTING("$25=%.3f\r\n",settings->homing_seek_rate);
+    APPEND_SETTING("$26=%u\r\n",  (unsigned int)settings->homing_debounce);
+    APPEND_SETTING("$27=%.3f\r\n",settings->homing_pull_off);
     // $30-$32: spindle / laser
-    len += sprintf(&settings_buffer[len], "$30=%.3f\r\n",settings->spindle_max_rpm);
-    len += sprintf(&settings_buffer[len], "$31=%.3f\r\n",settings->spindle_min_rpm);
-    len += sprintf(&settings_buffer[len], "$32=%u\r\n",  settings->laser_mode);
+    APPEND_SETTING("$30=%.3f\r\n",settings->spindle_max_rpm);
+    APPEND_SETTING("$31=%.3f\r\n",settings->spindle_min_rpm);
+    APPEND_SETTING("$32=%u\r\n",  settings->laser_mode);
     
     // Steps per mm ($100-$103) - Array-based
-    len += sprintf(&settings_buffer[len], "$100=%.3f\r\n", settings->steps_per_mm[AXIS_X]);
-    len += sprintf(&settings_buffer[len], "$101=%.3f\r\n", settings->steps_per_mm[AXIS_Y]);
-    len += sprintf(&settings_buffer[len], "$102=%.3f\r\n", settings->steps_per_mm[AXIS_Z]);
-    len += sprintf(&settings_buffer[len], "$103=%.3f\r\n", settings->steps_per_mm[AXIS_A]);
+    APPEND_SETTING("$100=%.3f\r\n", settings->steps_per_mm[AXIS_X]);
+    APPEND_SETTING("$101=%.3f\r\n", settings->steps_per_mm[AXIS_Y]);
+    APPEND_SETTING("$102=%.3f\r\n", settings->steps_per_mm[AXIS_Z]);
+    APPEND_SETTING("$103=%.3f\r\n", settings->steps_per_mm[AXIS_A]);
     
     // Max rates ($110-$113) - Array-based
-    len += sprintf(&settings_buffer[len], "$110=%.3f\r\n", settings->max_rate[AXIS_X]);
-    len += sprintf(&settings_buffer[len], "$111=%.3f\r\n", settings->max_rate[AXIS_Y]);
-    len += sprintf(&settings_buffer[len], "$112=%.3f\r\n", settings->max_rate[AXIS_Z]);
-    len += sprintf(&settings_buffer[len], "$113=%.3f\r\n", settings->max_rate[AXIS_A]);
+    APPEND_SETTING("$110=%.3f\r\n", settings->max_rate[AXIS_X]);
+    APPEND_SETTING("$111=%.3f\r\n", settings->max_rate[AXIS_Y]);
+    APPEND_SETTING("$112=%.3f\r\n", settings->max_rate[AXIS_Z]);
+    APPEND_SETTING("$113=%.3f\r\n", settings->max_rate[AXIS_A]);
     
     // Acceleration ($120-$123) - Array-based
-    len += sprintf(&settings_buffer[len], "$120=%.3f\r\n", settings->acceleration[AXIS_X]);
-    len += sprintf(&settings_buffer[len], "$121=%.3f\r\n", settings->acceleration[AXIS_Y]);
-    len += sprintf(&settings_buffer[len], "$122=%.3f\r\n", settings->acceleration[AXIS_Z]);
-    len += sprintf(&settings_buffer[len], "$123=%.3f\r\n", settings->acceleration[AXIS_A]);
+    APPEND_SETTING("$120=%.3f\r\n", settings->acceleration[AXIS_X]);
+    APPEND_SETTING("$121=%.3f\r\n", settings->acceleration[AXIS_Y]);
+    APPEND_SETTING("$122=%.3f\r\n", settings->acceleration[AXIS_Z]);
+    APPEND_SETTING("$123=%.3f\r\n", settings->acceleration[AXIS_A]);
     
     // Max travel ($130-$133) - Array-based
-    len += sprintf(&settings_buffer[len], "$130=%.3f\r\n", settings->max_travel[AXIS_X]);
-    len += sprintf(&settings_buffer[len], "$131=%.3f\r\n", settings->max_travel[AXIS_Y]);
-    len += sprintf(&settings_buffer[len], "$132=%.3f\r\n", settings->max_travel[AXIS_Z]);
-    len += sprintf(&settings_buffer[len], "$133=%.3f\r\n", settings->max_travel[AXIS_A]);
+    APPEND_SETTING("$130=%.3f\r\n", settings->max_travel[AXIS_X]);
+    APPEND_SETTING("$131=%.3f\r\n", settings->max_travel[AXIS_Y]);
+    APPEND_SETTING("$132=%.3f\r\n", settings->max_travel[AXIS_Z]);
+    APPEND_SETTING("$133=%.3f\r\n", settings->max_travel[AXIS_A]);
 
     // Jerk ($140-$143) - S-curve ramp aggressiveness
-    len += sprintf(&settings_buffer[len], "$140=%.3f\r\n", settings->jerk[AXIS_X]);
-    len += sprintf(&settings_buffer[len], "$141=%.3f\r\n", settings->jerk[AXIS_Y]);
-    len += sprintf(&settings_buffer[len], "$142=%.3f\r\n", settings->jerk[AXIS_Z]);
-    len += sprintf(&settings_buffer[len], "$143=%.3f\r\n", settings->jerk[AXIS_A]);
+    APPEND_SETTING("$140=%.3f\r\n", settings->jerk[AXIS_X]);
+    APPEND_SETTING("$141=%.3f\r\n", settings->jerk[AXIS_Y]);
+    APPEND_SETTING("$142=%.3f\r\n", settings->jerk[AXIS_Z]);
+    APPEND_SETTING("$143=%.3f\r\n", settings->jerk[AXIS_A]);
 
     // TMC5160 runtime settings ($200-$253) - always shown so UI can configure them
-    len += sprintf(&settings_buffer[len], "$200=%u\r\n", settings->tmc_mode[0]);
-    len += sprintf(&settings_buffer[len], "$201=%u\r\n", settings->tmc_mode[1]);
-    len += sprintf(&settings_buffer[len], "$202=%u\r\n", settings->tmc_mode[2]);
-    len += sprintf(&settings_buffer[len], "$203=%u\r\n", settings->tmc_mode[3]);
-    len += sprintf(&settings_buffer[len], "$210=%u\r\n", settings->tmc_irun[0]);
-    len += sprintf(&settings_buffer[len], "$211=%u\r\n", settings->tmc_irun[1]);
-    len += sprintf(&settings_buffer[len], "$212=%u\r\n", settings->tmc_irun[2]);
-    len += sprintf(&settings_buffer[len], "$213=%u\r\n", settings->tmc_irun[3]);
-    len += sprintf(&settings_buffer[len], "$220=%u\r\n", settings->tmc_ihold[0]);
-    len += sprintf(&settings_buffer[len], "$221=%u\r\n", settings->tmc_ihold[1]);
-    len += sprintf(&settings_buffer[len], "$222=%u\r\n", settings->tmc_ihold[2]);
-    len += sprintf(&settings_buffer[len], "$223=%u\r\n", settings->tmc_ihold[3]);
-    len += sprintf(&settings_buffer[len], "$230=%u\r\n", settings->tmc_mres[0]);
-    len += sprintf(&settings_buffer[len], "$231=%u\r\n", settings->tmc_mres[1]);
-    len += sprintf(&settings_buffer[len], "$232=%u\r\n", settings->tmc_mres[2]);
-    len += sprintf(&settings_buffer[len], "$233=%u\r\n", settings->tmc_mres[3]);
-    len += sprintf(&settings_buffer[len], "$240=%lu\r\n", (unsigned long)settings->tmc_tpwm_thrs[0]);
-    len += sprintf(&settings_buffer[len], "$241=%lu\r\n", (unsigned long)settings->tmc_tpwm_thrs[1]);
-    len += sprintf(&settings_buffer[len], "$242=%lu\r\n", (unsigned long)settings->tmc_tpwm_thrs[2]);
-    len += sprintf(&settings_buffer[len], "$243=%lu\r\n", (unsigned long)settings->tmc_tpwm_thrs[3]);
-    len += sprintf(&settings_buffer[len], "$250=%lu\r\n", (unsigned long)settings->tmc_tcoolthrs[0]);
-    len += sprintf(&settings_buffer[len], "$251=%lu\r\n", (unsigned long)settings->tmc_tcoolthrs[1]);
-    len += sprintf(&settings_buffer[len], "$252=%lu\r\n", (unsigned long)settings->tmc_tcoolthrs[2]);
-    len += sprintf(&settings_buffer[len], "$253=%lu\r\n", (unsigned long)settings->tmc_tcoolthrs[3]);
+    APPEND_SETTING("$200=%u\r\n", settings->tmc_mode[0]);
+    APPEND_SETTING("$201=%u\r\n", settings->tmc_mode[1]);
+    APPEND_SETTING("$202=%u\r\n", settings->tmc_mode[2]);
+    APPEND_SETTING("$203=%u\r\n", settings->tmc_mode[3]);
+    APPEND_SETTING("$210=%u\r\n", settings->tmc_irun[0]);
+    APPEND_SETTING("$211=%u\r\n", settings->tmc_irun[1]);
+    APPEND_SETTING("$212=%u\r\n", settings->tmc_irun[2]);
+    APPEND_SETTING("$213=%u\r\n", settings->tmc_irun[3]);
+    APPEND_SETTING("$220=%u\r\n", settings->tmc_ihold[0]);
+    APPEND_SETTING("$221=%u\r\n", settings->tmc_ihold[1]);
+    APPEND_SETTING("$222=%u\r\n", settings->tmc_ihold[2]);
+    APPEND_SETTING("$223=%u\r\n", settings->tmc_ihold[3]);
+    APPEND_SETTING("$230=%u\r\n", settings->tmc_mres[0]);
+    APPEND_SETTING("$231=%u\r\n", settings->tmc_mres[1]);
+    APPEND_SETTING("$232=%u\r\n", settings->tmc_mres[2]);
+    APPEND_SETTING("$233=%u\r\n", settings->tmc_mres[3]);
+    APPEND_SETTING("$240=%lu\r\n", (unsigned long)settings->tmc_tpwm_thrs[0]);
+    APPEND_SETTING("$241=%lu\r\n", (unsigned long)settings->tmc_tpwm_thrs[1]);
+    APPEND_SETTING("$242=%lu\r\n", (unsigned long)settings->tmc_tpwm_thrs[2]);
+    APPEND_SETTING("$243=%lu\r\n", (unsigned long)settings->tmc_tpwm_thrs[3]);
+    APPEND_SETTING("$250=%lu\r\n", (unsigned long)settings->tmc_tcoolthrs[0]);
+    APPEND_SETTING("$251=%lu\r\n", (unsigned long)settings->tmc_tcoolthrs[1]);
+    APPEND_SETTING("$252=%lu\r\n", (unsigned long)settings->tmc_tcoolthrs[2]);
+    APPEND_SETTING("$253=%lu\r\n", (unsigned long)settings->tmc_tcoolthrs[3]);
 
     // Per-axis driver type ($260-$263): 1=TMC5160, 2=DRV8825
-    len += sprintf(&settings_buffer[len], "$260=%u\r\n", settings->axis_driver_type[0]);
-    len += sprintf(&settings_buffer[len], "$261=%u\r\n", settings->axis_driver_type[1]);
-    len += sprintf(&settings_buffer[len], "$262=%u\r\n", settings->axis_driver_type[2]);
-    len += sprintf(&settings_buffer[len], "$263=%u\r\n", settings->axis_driver_type[3]);
+    APPEND_SETTING("$260=%u\r\n", settings->axis_driver_type[0]);
+    APPEND_SETTING("$261=%u\r\n", settings->axis_driver_type[1]);
+    APPEND_SETTING("$262=%u\r\n", settings->axis_driver_type[2]);
+    APPEND_SETTING("$263=%u\r\n", settings->axis_driver_type[3]);
 
     // ✅ GRBL protocol: blank line + ok
-    len += sprintf(&settings_buffer[len], "\r\nok\r\n");
+    APPEND_SETTING("\r\nok\r\n");
     
-    // ✅ Write to PLIB TX ring buffer (1024 bytes)
-    // Non-blocking - ISR handles transmission in background
-    UART3_Write((uint8_t*)settings_buffer, len);
+    settings_length = len;
+    settings_sent = 0;
+    goto settings_send;
+
+settings_format_error:
+    memcpy(settings_buffer, "error:11\r\n", sizeof("error:11\r\n") - 1u);
+    settings_length = sizeof("error:11\r\n") - 1u;
+    settings_sent = 0;
+#undef APPEND_SETTING
+    }
+
+settings_send:
+    {
+        const char* newline = memchr(&settings_buffer[settings_sent], '\n',
+                                     settings_length - settings_sent);
+        size_t line_length = newline
+            ? (size_t)(newline - &settings_buffer[settings_sent]) + 1u
+            : settings_length - settings_sent;
+        if (UART3_WriteFreeBufferCountGet() < line_length) return false;
+        settings_sent += UART3_Write((uint8_t*)&settings_buffer[settings_sent], line_length);
+        if (settings_sent < settings_length) return false;
+    }
+    SETTINGS_CancelPrint();
+    return true;
 }
 
 /* Print build info (GRBL $I command) */

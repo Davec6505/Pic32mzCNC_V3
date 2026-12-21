@@ -15,7 +15,9 @@ function Extract-Source([string]$source, [string]$pattern) {
     }
     return $match.Value
 }
-
+$settingsHeader = Get-Content (Join-Path $root "incs\settings\settings.h") -Raw
+$settingsType = Extract-Source $settingsHeader '(?ms)^typedef struct \{\r?\n    // Signature for validation.*?^\} CNC_Settings;'
+$harness = $harness.Replace("/* PRODUCTION_SETTINGS_TYPE */", $settingsType)
 $types = Extract-Source $header '(?ms)^typedef enum \{\r?\n    GCODE_STATE_IDLE,.*?^\} GCODE_Data;'
 $harness = $harness.Replace("/* PRODUCTION_TYPES */", $types)
 $production = Extract-Source $parser '(?ms)^static uint8_t txBuffer.*?(?=^/\*[^\r\n]*\r?\n/\* Forward Declarations)'
@@ -27,7 +29,9 @@ $production += "`n" + (Extract-Source $parser '(?ms)^static void SendOrDeferOk\(
 $production += "`n" + (Extract-Source $parser '(?ms)^static void service_realtime_byte\(.*?^\}')
 $production += "`n" + (Extract-Source $parser '(?ms)^void GCODE_Tasks\(.*?^\}')
 $harness = $harness.Replace("/* PRODUCTION_SOURCE */", $production)
-
+$settingsSource = Get-Content (Join-Path $root "srcs\settings\settings.c") -Raw
+$settingsOutput = Extract-Source $settingsSource '(?ms)^static char settings_buffer\[2048\];.*?(?=^/\* Print build info)'
+$harness = $harness.Replace("/* PRODUCTION_SETTINGS_OUTPUT */", $settingsOutput)
 $temp = Join-Path ([IO.Path]::GetTempPath()) ("cnc-protocol-" + [guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Path $temp | Out-Null
 try {

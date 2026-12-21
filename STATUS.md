@@ -6,6 +6,33 @@
 
 ---
 
+## Settings UART response
+
+- `incs/settings/settings.h:144` - `SETTINGS_PrintAll()` and
+  `SETTINGS_CancelPrint()` - expose retryable settings output and cancellation.
+- `srcs/settings/settings.c:495` - `SETTINGS_PrintAll()` - format a bounded
+  settings snapshot and queue complete lines as UART space becomes available;
+  formatting failure sends `error:11` rather than `ok`.
+- `srcs/gcode/gcode_parser.c:207` - `GCODE_SoftReset()` and
+  `srcs/gcode/gcode_parser.c:299` - `GCODE_USART_Initialize()` - cancel pending
+  settings output and reset its receive scan.
+- `srcs/gcode/gcode_parser.c:1452` - `GCODE_Tasks()` - keep `$$` pending
+  until earlier acknowledgments and its settings response are queued; retain
+  subsequent command bytes and service accessible real-time controls.
+- `tests/gcode_protocol_test.c:62` - UART test double and settings tests -
+  model limited TX space, deferred acknowledgments, real-time input, reset,
+  repeated settings requests and pipelined commands.
+- `ps_commands/test_gcode_protocol.ps1:18` - extract the production settings
+  type and output implementation into the host protocol tests.
+- `README.md:317` - document nonblocking `$$` output and command ordering.
+
+Offline validation: `.\ps_commands\test_gcode_protocol.ps1` passed 664 checks.
+Root `make` passed with XC32. The reported post-streaming symptom still needs
+hardware validation; a truncated UART write is confirmed in the previous
+implementation but has not been proven to be the cause of that exact symptom.
+
+---
+
 ## UGS alarm reporting and line acknowledgments (November 10, 2026)
 
 - `srcs/gcode/gcode_parser.c:133` - `GCODE_HasAlarm()` - use application,

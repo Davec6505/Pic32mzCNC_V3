@@ -113,6 +113,7 @@ static bool unitsInches  = false;           /* false=mm (G21), true=inches (G20)
 static bool s_canned_g98 = true;            /* true=G98 (return initial Z), false=G99 (return R) */
 static char s_last_cmd_terminator = '\n';  /* terminator char NUL'd in IDLE — '\r' means CRLF, so GCODE_COMMAND skips the LF */
 static bool s_skip_lf = false;  /* CR consumed before its paired LF arrived */
+static uint32_t s_settings_rt_scan = 0;
 
 /* ✅ REMOVED: Startup deferral variables (caused UGS stalling) */
 
@@ -206,6 +207,8 @@ void GCODE_SoftReset(APP_DATA* appData, GCODE_CommandQueue* cmdQueue)
         /* 10. Clear RX buffer */
     nBytesRead = 0;
     s_skip_lf = false;
+    s_settings_rt_scan = 0;
+    SETTINGS_CancelPrint();
     memset(rxBuffer, 0, sizeof(rxBuffer));
 
     /* 3. Reset motion queue count */
@@ -296,6 +299,8 @@ void GCODE_USART_Initialize(uint32_t RD_thresholds)
 
     nBytesRead = 0;
     s_skip_lf = false;
+    s_settings_rt_scan = 0;
+    SETTINGS_CancelPrint();
     memset(rxBuffer, 0, sizeof(rxBuffer));
     okPendingCount = 0;       // Clear all deferred ok responses
     s_rxHasPushback = false;  // Clear any pending push-back byte
@@ -1447,7 +1452,42 @@ void GCODE_Tasks(APP_DATA* appData, GCODE_CommandQueue* commandQueue)
             }
         }
         else if (len >= 2 && cmd[0] == '$' && cmd[1] == '$') {
-            SETTINGS_PrintAll(SETTINGS_GetCurrent());
+            if (okPendingCount > 0 || !SETTINGS_PrintAll(SETTINGS_GetCurrent())) {
+                if (s_settings_rt_scan == 0) s_settings_rt_scan = (uint32_t)len + 1u;
+                while (s_settings_rt_scan < nBytesRead) {
+                    uint8_t rt = rxBuffer[s_settings_rt_scan];
+                    if (!is_control_char(rt)) {
+                        s_settings_rt_scan++;
+                        continue;
+                    }
+                    memmove(&rxBuffer[s_settings_rt_scan], &rxBuffer[s_settings_rt_scan + 1u],
+                            nBytesRead - s_settings_rt_scan - 1u);
+                    nBytesRead--;
+                    rxBuffer[nBytesRead] = '\0';
+                    if (rt == 0x18) {
+                        GCODE_SoftReset(appData, cmdQueue);
+                        return;
+                    }
+                    service_realtime_byte(appData, rt);
+                }
+                while (UART3_ReadCountGet() > 0 && nBytesRead < sizeof(rxBuffer) - 1u) {
+                    uint8_t rt;
+                    if (UART3_Read(&rt, 1) != 1) break;
+                    if (rt == 0x18) {
+                        GCODE_SoftReset(appData, cmdQueue);
+                        return;
+                    }
+                    if (is_control_char(rt)) {
+                        service_realtime_byte(appData, rt);
+                    } else {
+                        rxBuffer[nBytesRead++] = rt;
+                        rxBuffer[nBytesRead] = '\0';
+                        s_settings_rt_scan = nBytesRead;
+                    }
+                }
+                break;
+            }
+            s_settings_rt_scan = 0;
             handled = true;
             send_ok = false;
         }

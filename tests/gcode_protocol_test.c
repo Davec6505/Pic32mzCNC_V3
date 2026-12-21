@@ -40,12 +40,7 @@ typedef struct {
         struct { float x, y, z, a, feedrate; bool isRapid, is_jog; } linearMove;
     } data;
 } GCODE_Event;
-typedef struct {
-    uint8_t limit_pins_invert, status_report_mask, hard_limits_enable;
-    float max_rate[NUM_AXIS];
-    char startup_line[2][80];
-    uint32_t checksum;
-} CNC_Settings;
+/* PRODUCTION_SETTINGS_TYPE */
 typedef struct {
     uint32_t ok_attempted, ok_enqueued, ok_dropped, last_ok_tx_free;
     uint32_t status_attempted, status_enqueued, status_dropped, last_status_tx_free, last_status_len;
@@ -64,30 +59,43 @@ static unsigned dispatches, checks, failures;
 static uint32_t T4CON;
 static char input[8192], output[32768], last_command[1024];
 static size_t input_size, output_size;
+static size_t tx_capacity = 1023;
+static size_t tx_free = 1023;
+static bool tx_draining = true;
 
+static uint32_t UART3_Write(const uint8_t* bytes, uint32_t size);
 static bool UART_Printf(const char* format, ...)
 {
+    char buffer[1024];
     va_list args;
     va_start(args, format);
-    int size = vsnprintf(output + output_size, sizeof(output) - output_size, format, args);
+    int size = vsnprintf(buffer, sizeof(buffer), format, args);
     va_end(args);
-    if (size < 0 || (size_t)size >= sizeof(output) - output_size) abort();
-    output_size += (size_t)size;
-    return true;
+    if (size < 0 || (size_t)size >= sizeof(buffer)) abort();
+    return UART3_Write((const uint8_t*)buffer, (uint32_t)size) == (uint32_t)size;
 }
 static uint32_t UART3_Write(const uint8_t* bytes, uint32_t size)
 {
-    if (output_size + size >= sizeof(output)) abort();
-    memcpy(output + output_size, bytes, size);
-    output_size += size;
+    size_t accepted = size;
+
+    if (accepted > tx_free) accepted = tx_free;
+    if (output_size + accepted >= sizeof(output)) abort();
+
+    memcpy(output + output_size, bytes, accepted);
+    output_size += accepted;
     output[output_size] = '\0';
-    return size;
+    tx_free -= accepted;
+
+    return (uint32_t)accepted;
 }
-static bool UART_SendOK(void) { return !tx_full && UART_Printf("ok\r\n"); }
+static uint32_t UART3_WriteFreeBufferCountGet(void) { return (uint32_t)tx_free; }
+static bool UART_SendOK(void)
+{
+    return !tx_full && tx_free >= 4u && UART3_Write((const uint8_t*)"ok\r\n", 4u) == 4u;
+}
 static bool UART_WriteStatusReport(const uint8_t* bytes, uint32_t size)
 {
-    UART3_Write(bytes, size);
-    return true;
+    return tx_free >= size && UART3_Write(bytes, size) == size;
 }
 static uint32_t UART3_ReadCountGet(void) { return (uint32_t)input_size; }
 static uint32_t UART3_ReadFreeBufferCountGet(void) { return 1023u; }
@@ -108,7 +116,7 @@ static bool SETTINGS_SaveToFlash(const CNC_Settings* s) { (void)s; return true; 
 #define SETTINGS_SetValue(s, p, v) ((void)(s), (void)(p), (void)(v), true)
 #define SETTINGS_GetValue(s, p) ((void)(s), (void)(p), 0.0f)
 #define SETTINGS_RestoreDefaults(s) ((void)(s))
-#define SETTINGS_PrintAll(s) ((void)(s), UART_SendOK())
+/* PRODUCTION_SETTINGS_OUTPUT */
 #define SETTINGS_PrintBuildInfo() UART_Printf("[VER:test]\r\nok\r\n")
 #define SETTINGS_GetG28Position(p) memset(p, 0, 4 * sizeof(float))
 #define SETTINGS_GetG30Position(p) memset(p, 0, 4 * sizeof(float))
@@ -181,8 +189,12 @@ static bool dispatch_command_line(APP_DATA* data, const uint8_t* buffer,
 
 static void pump(void)
 {
-    for (unsigned i = 0; i < 128; i++) GCODE_Tasks(&app, &queue);
+    for (unsigned i = 0; i < 128; i++) {
+        GCODE_Tasks(&app, &queue);
+        if (tx_draining) tx_free = tx_capacity;
+    }
 }
+
 static void feed(const char* bytes, size_t size)
 {
     if (input_size + size > sizeof(input)) abort();
@@ -205,6 +217,9 @@ static void reset(void)
         position.steps_per_mm[i] = 80.0f;
     }
     input_size = 0;
+    tx_capacity = 1023;
+    tx_free = tx_capacity;
+    tx_draining = true;
     dispatches = 0;
     limits_active = interpolator_active = homing_active = dispatch_blocked = tx_full = false;
     g_hard_limit_alarm = g_suppress_hard_limits = g_estop_pending = false;
@@ -343,11 +358,112 @@ static void test_alarms(void)
     pump();
     CHECK(count("error:9\r\n") == 1 && dispatches == 0);
 }
+
+static void test_settings_small_tx(void)
+{
+    char expected[2048];
+
+    reset();
+    send_line("$$\n");
+
+    CHECK(strstr(output, "$0=") != NULL);
+    CHECK(strstr(output, "$263=") != NULL);
+    CHECK(count("ok\r\n") == 1);
+
+    if (output_size >= sizeof(expected)) abort();
+    memcpy(expected, output, output_size + 1);
+
+    reset();
+    tx_capacity = 64;
+    tx_free = tx_capacity;
+    send_line("$$\n");
+
+    CHECK(strcmp(output, expected) == 0);
+}
+
+static void test_settings_busy_and_realtime(void)
+{
+    reset();
+    tx_free = 0;
+    tx_draining = false;
+    send_line("$$\n");
+    CHECK(output_size == 0);
+
+    send_line("G1 X1\n!");
+    CHECK(g_feed_hold_active);
+    CHECK(output_size == 0);
+    CHECK(dispatches == 0 && count("ok\r\n") == 0);
+    tx_draining = true;
+    pump();
+    CHECK(strstr(output, "$0=") != NULL);
+    CHECK(strstr(output, "$263=") != NULL);
+    CHECK(dispatches == 1 && count("ok\r\n") == 2);
+    CHECK(strstr(output, "$263=") < strstr(output, "ok\r\n"));
+
+    reset();
+    tx_free = 0;
+    tx_draining = false;
+    send_line("$$\n\x18");
+    CHECK(settings_length == 0);
+    tx_draining = true;
+    pump();
+    CHECK(strstr(output, "$0=") == NULL);
+    clear_output();
+    send_line("$$\n");
+    CHECK(strstr(output, "$263=") != NULL && count("ok\r\n") == 1);
+}
+
+static void test_settings_ordering_and_reset(void)
+{
+    reset();
+    send_line("$$\r\n$$\r\n");
+    pump();
+    CHECK(count("$0=") == 2 && count("$263=") == 2);
+    CHECK(count("ok\r\n") == 2);
+    CHECK(strstr(output, "$263=") < strstr(output, "ok\r\n"));
+
+    reset();
+    tx_free = 0;
+    tx_draining = false;
+    okPendingCount = 1;
+    send_line("$$\n");
+    CHECK(output_size == 0 && okPendingCount == 1);
+    tx_free = 1023;
+    tx_draining = true;
+    pump();
+    CHECK(strncmp(output, "ok\r\n$0=", 7) == 0);
+    CHECK(count("ok\r\n") == 2 && strstr(output, "$263=") != NULL);
+
+    reset();
+    tx_free = 0;
+    tx_draining = false;
+    send_line("$$\r");
+    send_line("\nG1 X1\n");
+    tx_free = 1023;
+    send_line("?");
+    CHECK(strstr(output, "\r\n<Idle|") != NULL);
+    CHECK(strstr(output, ">\r\n$") != NULL);
+    CHECK(dispatches == 1 && count("ok\r\n") == 2);
+
+    reset();
+    tx_free = 16;
+    tx_draining = false;
+    send_line("$$\n");
+    CHECK(strstr(output, "$0=") != NULL && strstr(output, "$263=") == NULL);
+    send_line("G1 X1\n\x18");
+    CHECK(settings_length == 0 && dispatches == 0);
+    tx_draining = true;
+    pump();
+    CHECK(strstr(output, "$263=") == NULL && count("ok\r\n") == 0);
+}
 int main(void)
 {
     CHECK(s_canned_g98);
     test_line_endings();
     test_alarms();
+    test_settings_small_tx();
+    test_settings_busy_and_realtime();
+    test_settings_ordering_and_reset();
     printf("G-code protocol: %u checks, %u failures\n", checks, failures);
     return failures ? 1 : 0;
 }

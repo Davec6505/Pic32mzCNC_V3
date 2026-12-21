@@ -313,7 +313,7 @@ After switching from an older build without dependencies, run
 
 | Command | Description |
 |---------|-------------|
-| `$$` | Print all settings |
+| `$$` | Print all settings; output waits for UART space and ends with `ok` |
 | `$n=v` | Set parameter n to value v |
 | `$I` | Build info |
 | `$U` | Debug UART TX stats (`$U=0` resets counters) |
@@ -323,6 +323,11 @@ After switching from an older build without dependencies, run
 | `$X` | Clear alarm |
 | `$C` | Toggle check mode |
 | `$RST=*` / `$RST=$` / `$RST=#` | Reset all / settings / WCS |
+
+The `$$` response is sent a line at a time without discarding queued UART
+output. Later commands wait for the settings response; real-time controls
+remain serviced while receive-buffer space is available. A soft reset cancels
+the remaining settings response.
 
 ---
 
