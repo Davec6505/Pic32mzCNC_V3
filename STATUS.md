@@ -64,6 +64,14 @@ Board validation (COM3, 115200 baud; board disconnected from machine):
 Debounce, ISR timing and settings are unchanged ($21=1, $26=25).
 Unrelated concurrent packet-log edits are left untouched.
 
+UGS validation (November 10, 2026): **PASS** - following the protocol fixes
+in commit `79e73e6`, the user reported a perfect test in UGS using the
+long-running G-code. End-to-end UGS streaming is now user-validated for that
+run. The exact filename, sender mode and duration were not recorded; this
+does not establish physical limit-switch or machine-motion validation.
+`README.md` has been updated to replace the pending UGS streaming status
+with this result.
+
 ---
 
 ## R-format arcs (November 9, 2026)

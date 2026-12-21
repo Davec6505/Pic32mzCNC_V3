@@ -16,14 +16,14 @@
 G21       ; metric
 G90       ; absolute
 G17       ; XY plane
-G0 X70 Y70 F3000  ; move to arc centre (rapid)
+G0 X70 Y70 F10000  ; move to arc centre (rapid)
 G92 X70 Y70       ; declare current position as work (70,70) -> work = machine
 
 ; ============================================================
 ; R = 60 mm   machine X: 10..130   machine Y: 10..130
 ; ============================================================
 G0 X10 Y70
-F1500
+F5500
 G2 X130 Y70 I60  J0     ; CW  semicircle R=60
 G3 X10  Y70 I-60 J0     ; CCW semicircle R=60
 

@@ -298,8 +298,12 @@ Offline protocol regressions (host GCC, no serial connection):
 the square sample completed with exactly 24 acknowledgments for 24 CRLF lines;
 split CR/LF produced no duplicate acknowledgment. Reset-during-motion reported
 `ALARM:3` and `Alarm` status, and subsequent motion returned `error:9`.
-Debounce and limit settings were unchanged. Physical limit operation and UGS
-end-to-end streaming still require validation.
+Debounce and limit settings were unchanged.
+
+**UGS validation (November 10, 2026): PASS** - the user subsequently reported
+a perfect run of the long-running G-code in UGS with the updated firmware.
+This confirms end-to-end UGS streaming for that run; the exact file and sender
+mode were not recorded. Physical limit operation remains pending validation.
 
 Header dependency tracking is enabled by default for root `make` builds.
 After switching from an older build without dependencies, run
