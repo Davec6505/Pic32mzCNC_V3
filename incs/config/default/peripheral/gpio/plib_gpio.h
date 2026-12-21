@@ -62,15 +62,6 @@
 // *****************************************************************************
 
 
-/*** Macros for EnXYZA pin ***/
-#define EnXYZA_Set()               (LATESET = (1U<<6))
-#define EnXYZA_Clear()             (LATECLR = (1U<<6))
-#define EnXYZA_Toggle()            (LATEINV= (1U<<6))
-#define EnXYZA_OutputEnable()      (TRISECLR = (1U<<6))
-#define EnXYZA_InputEnable()       (TRISESET = (1U<<6))
-#define EnXYZA_Get()               ((PORTE >> 6) & 0x1U)
-#define EnXYZA_GetLatch()          ((LATE >> 6) & 0x1U)
-#define EnXYZA_PIN                  GPIO_PIN_RE6
 
 /*** Macros for LED1 pin ***/
 #define LED1_Set()               (LATESET = (1U<<7))
@@ -82,6 +73,17 @@
 #define LED1_GetLatch()          ((LATE >> 7) & 0x1U)
 #define LED1_PIN                  GPIO_PIN_RE7
 
+/*** Macros for LED2 pin ***/
+#define LED2_Set()               (LATASET = (1U<<9))
+#define LED2_Clear()             (LATACLR = (1U<<9))
+#define LED2_Toggle()            (LATAINV= (1U<<9))
+#define LED2_OutputEnable()      (TRISACLR = (1U<<9))
+#define LED2_InputEnable()       (TRISASET = (1U<<9))
+#define LED2_Get()               ((PORTA >> 9) & 0x1U)
+#define LED2_GetLatch()          ((LATA >> 9) & 0x1U)
+#define LED2_PIN                  GPIO_PIN_RA9
+
+
 /*** Macros for SW1 pin ***/
 #define SW1_Set()               (LATCSET = (1U<<3))
 #define SW1_Clear()             (LATCCLR = (1U<<3))
@@ -92,25 +94,7 @@
 #define SW1_GetLatch()          ((LATC >> 3) & 0x1U)
 #define SW1_PIN                  GPIO_PIN_RC3
 
-/*** Macros for DirZ pin ***/
-#define DirZ_Set()               (LATGSET = (1U<<9))
-#define DirZ_Clear()             (LATGCLR = (1U<<9))
-#define DirZ_Toggle()            (LATGINV= (1U<<9))
-#define DirZ_OutputEnable()      (TRISGCLR = (1U<<9))
-#define DirZ_InputEnable()       (TRISGSET = (1U<<9))
-#define DirZ_Get()               ((PORTG >> 9) & 0x1U)
-#define DirZ_GetLatch()          ((LATG >> 9) & 0x1U)
-#define DirZ_PIN                  GPIO_PIN_RG9
 
-/*** Macros for A_Max pin ***/
-#define A_Max_Set()               (LATBSET = (1U<<1))
-#define A_Max_Clear()             (LATBCLR = (1U<<1))
-#define A_Max_Toggle()            (LATBINV= (1U<<1))
-#define A_Max_OutputEnable()      (TRISBCLR = (1U<<1))
-#define A_Max_InputEnable()       (TRISBSET = (1U<<1))
-#define A_Max_Get()               ((PORTB >> 1) & 0x1U)
-#define A_Max_GetLatch()          ((LATB >> 1) & 0x1U)
-#define A_Max_PIN                  GPIO_PIN_RB1
 
 /*** Macros for SW2 pin ***/
 #define SW2_Set()               (LATBSET = (1U<<0))
@@ -122,15 +106,7 @@
 #define SW2_GetLatch()          ((LATB >> 0) & 0x1U)
 #define SW2_PIN                  GPIO_PIN_RB0
 
-/*** Macros for LED2 pin ***/
-#define LED2_Set()               (LATASET = (1U<<9))
-#define LED2_Clear()             (LATACLR = (1U<<9))
-#define LED2_Toggle()            (LATAINV= (1U<<9))
-#define LED2_OutputEnable()      (TRISACLR = (1U<<9))
-#define LED2_InputEnable()       (TRISASET = (1U<<9))
-#define LED2_Get()               ((PORTA >> 9) & 0x1U)
-#define LED2_GetLatch()          ((LATA >> 9) & 0x1U)
-#define LED2_PIN                  GPIO_PIN_RA9
+
 
 /*** Macros for SPI2_CS_X pin ***/
 #define SPI2_CS_X_Set()               (LATASET = (1U<<1))
@@ -172,55 +148,7 @@
 #define SPI2_CS_A_GetLatch()          ((LATB >> 12) & 0x1U)
 #define SPI2_CS_A_PIN                  GPIO_PIN_RB12
 
-/*** Macros for Coolant pin ***/
-#define Coolant_Set()               (LATBSET = (1U<<15))
-#define Coolant_Clear()             (LATBCLR = (1U<<15))
-#define Coolant_Toggle()            (LATBINV= (1U<<15))
-#define Coolant_OutputEnable()      (TRISBCLR = (1U<<15))
-#define Coolant_InputEnable()       (TRISBSET = (1U<<15))
-#define Coolant_Get()               ((PORTB >> 15) & 0x1U)
-#define Coolant_GetLatch()          ((LATB >> 15) & 0x1U)
-#define Coolant_PIN                  GPIO_PIN_RB15
 
-/*** Macros for PROBE_PIN pin ***/
-#define PROBE_PIN_Get()               ((PORTF >> 3) & 0x1U)
-#define PROBE_PIN_GetLatch()          ((LATF >> 3) & 0x1U)
-#define PROBE_PIN_PIN                  GPIO_PIN_RF3
-
-/*** Macros for X_Min pin ***/
-#define X_Min_Set()               (LATASET = (1U<<4))
-#define X_Min_Clear()             (LATACLR = (1U<<4))
-#define X_Min_Toggle()            (LATAINV= (1U<<4))
-#define X_Min_OutputEnable()      (TRISACLR = (1U<<4))
-#define X_Min_InputEnable()       (TRISASET = (1U<<4))
-#define X_Min_Get()               ((PORTA >> 4) & 0x1U)
-#define X_Min_GetLatch()          ((LATA >> 4) & 0x1U)
-#define X_Min_PIN                  GPIO_PIN_RA4
-
-/*** Macros for ESTOP pin ***/
-#define ESTOP_Get()               ((PORTF >> 4) & 0x1U)
-#define ESTOP_GetLatch()          ((LATF >> 4) & 0x1U)
-#define ESTOP_PIN                  GPIO_PIN_RF4
-
-/*** Macros for Y_Min pin ***/
-#define Y_Min_Set()               (LATDSET = (1U<<0))
-#define Y_Min_Clear()             (LATDCLR = (1U<<0))
-#define Y_Min_Toggle()            (LATDINV= (1U<<0))
-#define Y_Min_OutputEnable()      (TRISDCLR = (1U<<0))
-#define Y_Min_InputEnable()       (TRISDSET = (1U<<0))
-#define Y_Min_Get()               ((PORTD >> 0) & 0x1U)
-#define Y_Min_GetLatch()          ((LATD >> 0) & 0x1U)
-#define Y_Min_PIN                  GPIO_PIN_RD0
-
-/*** Macros for Z_Min pin ***/
-#define Z_Min_Set()               (LATDSET = (1U<<13))
-#define Z_Min_Clear()             (LATDCLR = (1U<<13))
-#define Z_Min_Toggle()            (LATDINV= (1U<<13))
-#define Z_Min_OutputEnable()      (TRISDCLR = (1U<<13))
-#define Z_Min_InputEnable()       (TRISDSET = (1U<<13))
-#define Z_Min_Get()               ((PORTD >> 13) & 0x1U)
-#define Z_Min_GetLatch()          ((LATD >> 13) & 0x1U)
-#define Z_Min_PIN                  GPIO_PIN_RD13
 
 /*** Macros for StepX pin ***/
 #define StepX_Set()               (LATDSET = (1U<<4))
@@ -262,6 +190,91 @@
 #define StepA_GetLatch()          ((LATG >> 1) & 0x1U)
 #define StepA_PIN                  GPIO_PIN_RG1
 
+
+
+/*** Macros for DirX pin ***/
+#define DirX_Set()               (LATESET = (1U<<4))
+#define DirX_Clear()             (LATECLR = (1U<<4))
+#define DirX_Toggle()            (LATEINV= (1U<<4))
+#define DirX_OutputEnable()      (TRISECLR = (1U<<4))
+#define DirX_InputEnable()       (TRISESET = (1U<<4))
+#define DirX_Get()               ((PORTE >> 4) & 0x1U)
+#define DirX_GetLatch()          ((LATE >> 4) & 0x1U)
+#define DirX_PIN                  GPIO_PIN_RE4
+
+/*** Macros for DirY pin ***/
+#define DirY_Set()               (LATESET = (1U<<2))
+#define DirY_Clear()             (LATECLR = (1U<<2))
+#define DirY_Toggle()            (LATEINV= (1U<<2))
+#define DirY_OutputEnable()      (TRISECLR = (1U<<2))
+#define DirY_InputEnable()       (TRISESET = (1U<<2))
+#define DirY_Get()               ((PORTE >> 2) & 0x1U)
+#define DirY_GetLatch()          ((LATE >> 2) & 0x1U)
+#define DirY_PIN                  GPIO_PIN_RE2
+
+/*** Macros for DirZ pin ***/
+#define DirZ_Set()               (LATGSET = (1U<<9))
+#define DirZ_Clear()             (LATGCLR = (1U<<9))
+#define DirZ_Toggle()            (LATGINV= (1U<<9))
+#define DirZ_OutputEnable()      (TRISGCLR = (1U<<9))
+#define DirZ_InputEnable()       (TRISGSET = (1U<<9))
+#define DirZ_Get()               ((PORTG >> 9) & 0x1U)
+#define DirZ_GetLatch()          ((LATG >> 9) & 0x1U)
+#define DirZ_PIN                  GPIO_PIN_RG9
+
+/*** Macros for DirA pin ***/
+#define DirA_Set()               (LATGSET = (1U<<12))
+#define DirA_Clear()             (LATGCLR = (1U<<12))
+#define DirA_Toggle()            (LATGINV= (1U<<12))
+#define DirA_OutputEnable()      (TRISGCLR = (1U<<12))
+#define DirA_InputEnable()       (TRISGSET = (1U<<12))
+#define DirA_Get()               ((PORTG >> 12) & 0x1U)
+#define DirA_GetLatch()          ((LATG >> 12) & 0x1U)
+#define DirA_PIN                  GPIO_PIN_RG12
+
+
+
+/*** Macros for EnXYZA pin ***/
+#define EnXYZA_Set()               (LATESET = (1U<<6))
+#define EnXYZA_Clear()             (LATECLR = (1U<<6))
+#define EnXYZA_Toggle()            (LATEINV= (1U<<6))
+#define EnXYZA_OutputEnable()      (TRISECLR = (1U<<6))
+#define EnXYZA_InputEnable()       (TRISESET = (1U<<6))
+#define EnXYZA_Get()               ((PORTE >> 6) & 0x1U)
+#define EnXYZA_GetLatch()          ((LATE >> 6) & 0x1U)
+#define EnXYZA_PIN                  GPIO_PIN_RE6
+
+
+/*** Macros for X_Min pin ***/
+#define X_Min_Set()               (LATASET = (1U<<4))
+#define X_Min_Clear()             (LATACLR = (1U<<4))
+#define X_Min_Toggle()            (LATAINV= (1U<<4))
+#define X_Min_OutputEnable()      (TRISACLR = (1U<<4))
+#define X_Min_InputEnable()       (TRISASET = (1U<<4))
+#define X_Min_Get()               ((PORTA >> 4) & 0x1U)
+#define X_Min_GetLatch()          ((LATA >> 4) & 0x1U)
+#define X_Min_PIN                  GPIO_PIN_RA4
+
+/*** Macros for Y_Min pin ***/
+#define Y_Min_Set()               (LATDSET = (1U<<0))
+#define Y_Min_Clear()             (LATDCLR = (1U<<0))
+#define Y_Min_Toggle()            (LATDINV= (1U<<0))
+#define Y_Min_OutputEnable()      (TRISDCLR = (1U<<0))
+#define Y_Min_InputEnable()       (TRISDSET = (1U<<0))
+#define Y_Min_Get()               ((PORTD >> 0) & 0x1U)
+#define Y_Min_GetLatch()          ((LATD >> 0) & 0x1U)
+#define Y_Min_PIN                  GPIO_PIN_RD0
+
+/*** Macros for Z_Min pin ***/
+#define Z_Min_Set()               (LATDSET = (1U<<13))
+#define Z_Min_Clear()             (LATDCLR = (1U<<13))
+#define Z_Min_Toggle()            (LATDINV= (1U<<13))
+#define Z_Min_OutputEnable()      (TRISDCLR = (1U<<13))
+#define Z_Min_InputEnable()       (TRISDSET = (1U<<13))
+#define Z_Min_Get()               ((PORTD >> 13) & 0x1U)
+#define Z_Min_GetLatch()          ((LATD >> 13) & 0x1U)
+#define Z_Min_PIN                  GPIO_PIN_RD13
+
 /*** Macros for A_Min pin ***/
 #define A_Min_Set()               (LATASET = (1U<<6))
 #define A_Min_Clear()             (LATACLR = (1U<<6))
@@ -271,6 +284,8 @@
 #define A_Min_Get()               ((PORTA >> 6) & 0x1U)
 #define A_Min_GetLatch()          ((LATA >> 6) & 0x1U)
 #define A_Min_PIN                  GPIO_PIN_RA6
+
+
 
 /*** Macros for X_Max pin ***/
 #define X_Max_Set()               (LATASET = (1U<<7))
@@ -302,40 +317,49 @@
 #define Z_Max_GetLatch()          ((LATE >> 1) & 0x1U)
 #define Z_Max_PIN                  GPIO_PIN_RE1
 
-/*** Macros for DirA pin ***/
-#define DirA_Set()               (LATGSET = (1U<<12))
-#define DirA_Clear()             (LATGCLR = (1U<<12))
-#define DirA_Toggle()            (LATGINV= (1U<<12))
-#define DirA_OutputEnable()      (TRISGCLR = (1U<<12))
-#define DirA_InputEnable()       (TRISGSET = (1U<<12))
-#define DirA_Get()               ((PORTG >> 12) & 0x1U)
-#define DirA_GetLatch()          ((LATG >> 12) & 0x1U)
-#define DirA_PIN                  GPIO_PIN_RG12
+/*** Macros for A_Max pin ***/
+#define A_Max_Set()               (LATBSET = (1U<<1))
+#define A_Max_Clear()             (LATBCLR = (1U<<1))
+#define A_Max_Toggle()            (LATBINV= (1U<<1))
+#define A_Max_OutputEnable()      (TRISBCLR = (1U<<1))
+#define A_Max_InputEnable()       (TRISBSET = (1U<<1))
+#define A_Max_Get()               ((PORTB >> 1) & 0x1U)
+#define A_Max_GetLatch()          ((LATB >> 1) & 0x1U)
+#define A_Max_PIN                  GPIO_PIN_RB1
 
-/*** Macros for DirY pin ***/
-#define DirY_Set()               (LATESET = (1U<<2))
-#define DirY_Clear()             (LATECLR = (1U<<2))
-#define DirY_Toggle()            (LATEINV= (1U<<2))
-#define DirY_OutputEnable()      (TRISECLR = (1U<<2))
-#define DirY_InputEnable()       (TRISESET = (1U<<2))
-#define DirY_Get()               ((PORTE >> 2) & 0x1U)
-#define DirY_GetLatch()          ((LATE >> 2) & 0x1U)
-#define DirY_PIN                  GPIO_PIN_RE2
+
+
+/*** Macros for Coolant pin ***/
+#define Coolant_Set()               (LATCSET = (1U<<2))
+#define Coolant_Clear()             (LATCCLR = (1U<<2))
+#define Coolant_Toggle()            (LATCINV= (1U<<2))
+#define Coolant_OutputEnable()      (TRISCCLR = (1U<<2))
+#define Coolant_InputEnable()       (TRISCSET = (1U<<2))
+#define Coolant_Get()               ((PORTC >> 2) & 0x1U)
+#define Coolant_GetLatch()          ((LATC >> 2) & 0x1U)
+#define Coolant_PIN                  GPIO_PIN_RC2
 
 /*** Macros for Spindle pin ***/
-#define Spindle_Get()               ((PORTE >> 3) & 0x1U)
-#define Spindle_GetLatch()          ((LATE >> 3) & 0x1U)
-#define Spindle_PIN                  GPIO_PIN_RE3
+#define Spindle_Set()               (LATBSET = (1U<<2))
+#define Spindle_Clear()             (LATBCLR = (1U<<2))
+#define Spindle_Toggle()            (LATBINV= (1U<<2))
+#define Spindle_OutputEnable()      (TRISBCLR = (1U<<2))
+#define Spindle_InputEnable()       (TRISBSET = (1U<<2))
+#define Spindle_Get()               ((PORTB >> 2) & 0x1U)
+#define Spindle_GetLatch()          ((LATB >> 2) & 0x1U)
+#define Spindle_PIN                  GPIO_PIN_RB2
 
-/*** Macros for DirX pin ***/
-#define DirX_Set()               (LATESET = (1U<<4))
-#define DirX_Clear()             (LATECLR = (1U<<4))
-#define DirX_Toggle()            (LATEINV= (1U<<4))
-#define DirX_OutputEnable()      (TRISECLR = (1U<<4))
-#define DirX_InputEnable()       (TRISESET = (1U<<4))
-#define DirX_Get()               ((PORTE >> 4) & 0x1U)
-#define DirX_GetLatch()          ((LATE >> 4) & 0x1U)
-#define DirX_PIN                  GPIO_PIN_RE4
+
+
+/*** Macros for ESTOP pin ***/
+#define ESTOP_Get()               ((PORTF >> 4) & 0x1U)
+#define ESTOP_GetLatch()          ((LATF >> 4) & 0x1U)
+#define ESTOP_PIN                  GPIO_PIN_RF4
+
+/*** Macros for PROBE_PIN pin ***/
+#define PROBE_PIN_Get()               ((PORTF >> 3) & 0x1U)
+#define PROBE_PIN_GetLatch()          ((LATF >> 3) & 0x1U)
+#define PROBE_PIN_PIN                  GPIO_PIN_RF3
 
 
 // *****************************************************************************

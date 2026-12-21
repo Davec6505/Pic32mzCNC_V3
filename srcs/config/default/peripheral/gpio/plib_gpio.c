@@ -65,26 +65,36 @@ void GPIO_Initialize ( void )
     TRISACLR = 0x202U; /* Direction Control */
     ANSELACLR = 0x202U; /* Digital Mode Enable */
     CNPDASET = 0x80U; /* Pull-Down Enable */
+
     /* PORTB Initialization */
     LATB = 0x1000U; /* Initial Latch Value */
-    TRISBCLR = 0x9000U; /* Direction Control */
-    ANSELBCLR = 0x9003U; /* Digital Mode Enable */
+    TRISBCLR = 0x9004U; /* Direction Control */
+    ANSELBCLR = 0x9007U; /* Digital Mode Enable */
     CNPDBSET = 0x2U; /* Pull-Down Enable */
+
     /* PORTC Initialization */
+    LATC = 0x0U; /* Initial Latch Value */
+    TRISCCLR = 0x4U; /* Direction Control */
     ANSELCCLR = 0xcU; /* Digital Mode Enable */
+
+
     /* PORTD Initialization */
     LATD = 0x0U; /* Initial Latch Value */
     TRISDCLR = 0x10U; /* Direction Control */
+
     /* PORTE Initialization */
     LATE = 0x40U; /* Initial Latch Value */
     TRISECLR = 0xd4U; /* Direction Control */
     ANSELECLR = 0xd0U; /* Digital Mode Enable */
     CNPDESET = 0x3U; /* Pull-Down Enable */
+
     /* PORTF Initialization */
     LATF = 0x3000U; /* Initial Latch Value */
     TRISFCLR = 0x3003U; /* Direction Control */
     ANSELFCLR = 0x3000U; /* Digital Mode Enable */
-    CNPUFSET = 0x18U; /* Pull-Up Enable */
+    CNPUFSET = 0x8U; /* Pull-Up Enable RF3*/
+    CNPDFSET = 0x20U; /* Pull-Down Enable RF4-ESTOP */
+
     /* PORTG Initialization */
     LATG = 0x0U; /* Initial Latch Value */
     TRISGCLR = 0x1202U; /* Direction Control */
