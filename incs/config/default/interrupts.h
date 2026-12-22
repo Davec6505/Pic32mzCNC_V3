@@ -58,6 +58,7 @@
 // *****************************************************************************
 void EXTERNAL_1_InterruptHandler( void );
 void EXTERNAL_3_InterruptHandler( void );
+void TIMER_2_InterruptHandler( void );
 void TIMER_4_InterruptHandler( void );
 void DMA0_InterruptHandler( void );
 void DMA1_InterruptHandler( void );

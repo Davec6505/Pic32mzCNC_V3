@@ -93,7 +93,7 @@ void GPIO_Initialize ( void )
     TRISFCLR = 0x3003U; /* Direction Control */
     ANSELFCLR = 0x3000U; /* Digital Mode Enable */
     CNPUFSET = 0x8U; /* Pull-Up Enable RF3*/
-    CNPDFSET = 0x20U; /* Pull-Down Enable RF4-ESTOP */
+    CNPDFSET = 0x10U; /* Pull-Down Enable RF4-ESTOP */
 
     /* PORTG Initialization */
     LATG = 0x0U; /* Initial Latch Value */

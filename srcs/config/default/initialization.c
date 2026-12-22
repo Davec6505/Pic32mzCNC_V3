@@ -192,6 +192,7 @@ void SYS_Initialize ( void* data )
     OCMP8_Initialize();
 
     TMR4_Initialize();
+    TMR2_Initialize();
 
     DMAC_Initialize();
 

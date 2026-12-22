@@ -17,7 +17,7 @@
 #include "../config/default/peripheral/ocmp/plib_ocmp8.h"
 #include "../config/default/peripheral/tmr/plib_tmr6.h"
 #include "settings/settings.h"
-
+#include "../config/default/peripheral/gpio/plib_gpio.h"
 // =============================================================================
 // PRIVATE STATE VARIABLES
 // =============================================================================
@@ -64,6 +64,7 @@ void SPINDLE_Initialize(void) {
     TMR6_Start();
     
     // Enable OC8 PWM output
+    SPINDLE_Stop();  // Ensure spindle is off initially
     OCMP8_Enable();
     
     // Set initial duty cycle to 0% (spindle off)
@@ -92,6 +93,8 @@ void SPINDLE_SetSpeed(uint32_t rpm) {
 void SPINDLE_Start(void) {
     if (!spindle_state.is_running) {
         spindle_state.is_running = true;
+
+        Spindle_Set();  // spindle start relay
         
         // Apply current RPM setting
         SPINDLE_SetSpeed(spindle_state.current_rpm);
@@ -102,6 +105,9 @@ void SPINDLE_Stop(void) {
     if (spindle_state.is_running) {
         spindle_state.is_running = false;
         
+        // Stop spindle start relay
+        Spindle_Clear();
+
         // Set PWM duty cycle to 0% (but preserve RPM setting)
         OCMP8_CompareSecondaryValueSet(0);
     }

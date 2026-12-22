@@ -76,6 +76,11 @@ void TMR4_Initialize(void)
     /*Set period */
     PR4 = 499U;
 
+    /* Set priority */
+    IPC4bits.T4IP = 6;
+    /* Set Sub-priority */
+    IPC4bits.T4IS = 0;
+
     /* Enable TMR Interrupt */
     IEC0SET = _IEC0_T4IE_MASK;
 

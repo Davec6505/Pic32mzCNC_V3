@@ -54,6 +54,9 @@
 
 APP_DATA appData;
 
+
+
+
 // *****************************************************************************
 // E-Stop Callback — fired by EXTERNAL_3_InterruptHandler at IPL7
 // RF4 pulled LOW (falling edge) when E-Stop button pressed
@@ -75,6 +78,7 @@ static void ESTOP_Callback(EXTERNAL_INT_PIN pin, uintptr_t context)
     TMR4_Stop();
 
     // 3. Kill spindle PWM
+    SPINDLE_Stop();
     OCMP8_Disable();
 
     // 4. Flush motion queue
@@ -84,6 +88,17 @@ static void ESTOP_Callback(EXTERNAL_INT_PIN pin, uintptr_t context)
     appData.eStopTriggered = true;
     appData.alarmCode      = 10;   // GRBL ALARM:10 = E-Stop
     appData.state          = APP_ALARM;
+}
+
+// *****************************************************************************
+// TMR2 Callback Function
+// ESTOP and limit switch handling
+// *****************************************************************************
+void TMR2_Callback(uint32_t status, uintptr_t context)
+{
+    if(ESTOP_Get() == 0U) {
+        ESTOP_Callback( EXTERNAL_INT_3, (uintptr_t)NULL);
+    }
 }
 
 // *****************************************************************************
@@ -209,7 +224,8 @@ void APP_Tasks ( void )
 #ifdef HAS_TMC5160_AXIS
             TMC5160_Initialize();                          // Configure TMC5160 drivers via SPI2
 #endif
-
+            // Register Timer2 callback for E-Stop handling and may be used for other periodic checks like Limits for out-of-range conditions
+            TMR2_CallbackRegister(TMR2_Callback, (uintptr_t)NULL);
             // Register E-Stop callback on INT3 (RF4 via PPS, IPL7)
             // Button pressed → RF4 pulled LOW → falling edge fires EXTERNAL_3_Handler
             EVIC_ExternalInterruptCallbackRegister(EXTERNAL_INT_3, ESTOP_Callback, (uintptr_t)NULL);
@@ -276,6 +292,9 @@ void APP_Tasks ( void )
                 }
             }
 #endif
+            // Enable Timer2 interrupt after settings loaded
+            TMR2_InterruptEnable();
+            TMR2_Start();
 
             appData.state = APP_GCODE_INIT;
             break;

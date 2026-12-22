@@ -53,6 +53,7 @@
 #include "peripheral/tmr/plib_tmr6.h"
 #include "peripheral/ocmp/plib_ocmp8.h"
 #include "peripheral/tmr/plib_tmr4.h"
+#include "peripheral/tmr/plib_tmr2.h"
 #include "peripheral/clk/plib_clk.h"
 #include "peripheral/gpio/plib_gpio.h"
 #include "peripheral/cache/plib_cache.h"
